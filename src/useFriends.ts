@@ -1,9 +1,9 @@
-import { useCallback, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { supabase } from './supabase';
 import type { Cheer, FriendName, Gift, Given } from './friends';
 import type { Understood } from './quickAdd';
 import type { Task } from './types';
-import type { BoardData } from './useBoard';
+import type { BoardData, Notice } from './useBoard';
 import type { ProgressData } from './useProgress';
 
 const NONE: never[] = [];
@@ -15,6 +15,12 @@ export function useFriends(score: ProgressData, board: BoardData) {
   const [seen, setSeen] = useState<ReadonlySet<string>>(new Set());
   /** If the answer gets lost, the next try uses the same id, so nothing is given twice. */
   const trying = useRef(new Map<string, string>());
+
+  /** The message with "Undo" for the task you just gave. After the answer it is too late to undo. */
+  const offer = useRef<{ id: string; notice: Notice } | null>(null);
+  useEffect(() => {
+    if (progress?.answers?.some((a) => a.id === offer.current?.id)) setNotice((now) => (now === offer.current?.notice ? null : now));
+  }, [progress?.answers, setNotice]);
 
   const takeBack = useCallback(async (id: string) => {
     if (!(await ask('take_back', { id }))) return false;
@@ -36,7 +42,10 @@ export function useFriends(score: ProgressData, board: BoardData) {
     const done = await release(task, () => send(`${task.id} ${friend.id}`, friend, { from_board: task.id }));
     if (!done) return false;
     const undo = () => { setNotice(null); void takeBack(done).then((ok) => { if (!ok) setNotice({ text: 'That did not work. Check your connection.' }); }); };
-    setNotice({ text: `Sent "${task.title}" to ${friend.name}`, action: { label: 'Undo', run: undo } });
+    const notice = { text: `Sent "${task.title}" to ${friend.name}`, action: { label: 'Undo', run: undo } };
+    setNotice(notice);
+    offer.current = { id: done, notice };
+    setTimeout(() => setNotice((now) => (now === notice ? null : now)), 9000);
     return true;
   }, [problem, release, send, setNotice, takeBack]);
 

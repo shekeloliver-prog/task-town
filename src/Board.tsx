@@ -344,15 +344,17 @@ export function Board({ user }: { user: User }) {
       {giftsOpen && <GiftsDialog data={friends} onClose={() => setGiftsOpen(false)} />}
       {listsOpen && <ListsDialog board={board} category={activeFilter} weekStart={progress?.week_start ?? 0} onClose={() => setListsOpen(false)} />}
       {managing && <Categories board={board} onClose={() => setManaging(false)} />}
-      {board.notice && (
-        <div className="toast" role="status">
-          <span dir="auto">{board.notice.text}</span>
-          {board.notice.action && <button onClick={board.notice.action.run}>{board.notice.action.label}</button>}
-          <button aria-label="Close message" onClick={() => board.setNotice(null)}>✕</button>
-        </div>
-      )}
-      {!board.notice && score.noticed && <NoticedToast noticed={score.noticed} onClose={score.closeNoticed} />}
-      {!board.notice && !score.noticed && <FriendNews data={friends} />}
+      <div className="toasts">
+        <FriendNews data={friends} />
+        {!board.notice && score.noticed && <NoticedToast noticed={score.noticed} onClose={score.closeNoticed} />}
+        {board.notice && (
+          <div className="toast" role="status">
+            <span dir="auto">{board.notice.text}</span>
+            {board.notice.action && <button onClick={board.notice.action.run}>{board.notice.action.label}</button>}
+            <button aria-label="Close message" onClick={() => board.setNotice(null)}>✕</button>
+          </div>
+        )}
+      </div>
       {view && <LevelOverlay view={view} />}
     </div>
     </ActiveLevel>

@@ -368,12 +368,17 @@ export function useBoard(onScore: () => void, onScoreElsewhere: () => void) {
     setThings(change);
   }, []);
 
+  const placing = useRef(new Map<string, Promise<unknown>>());
   /** Puts something in the park, moves or turns it, or puts it back in the box. */
   const placeThing = useCallback(async (thing: Thing, spot: Pick<Thing, 'x' | 'y' | 'flipped'>) => {
     const put = (to: Pick<Thing, 'x' | 'y' | 'flipped'>) => changeThings((all) => all.map((t) => (t.id === thing.id ? { ...t, x: to.x, y: to.y, flipped: to.flipped } : t)));
     put(spot);
     track(1);
-    const { error } = await supabase.from('things').update({ x: spot.x, y: spot.y, flipped: spot.flipped }).eq('id', thing.id);
+    // Quick moves are saved one after another, so an older place never replaces a newer one.
+    const save = async () => (await supabase.from('things').update({ x: spot.x, y: spot.y, flipped: spot.flipped }).eq('id', thing.id)).error;
+    const saving = (placing.current.get(thing.id) ?? Promise.resolve()).then(save, save);
+    placing.current.set(thing.id, saving);
+    const error = await saving;
     track(-1);
     if (!error) return;
     put(thing);
